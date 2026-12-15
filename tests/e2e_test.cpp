@@ -17,6 +17,7 @@
 #include <atomic>
 #include <cstdio>
 #include <regex>
+#include <set>
 #include <thread>
 
 using namespace webspine;
@@ -637,16 +638,18 @@ TEST(Validator, ReflowReportsTheOverflowingWord) {
     auto [code, output] = validate_mutated(&wide, true);
     EXPECT_EQ(code, 1) << output;
     auto report = json::parse(output);
-    bool named = false;
+    std::set<int> named_widths;
     for (const auto& finding : report["findings"]) {
         if (finding["code"] != "REFLOW_OVERFLOW_X") continue;
         auto details =
             json::parse(finding["message"].get<std::string>().substr(finding["message"].get<std::string>().find('{')));
         for (const auto& offender : details["offenders"]) {
-            named = named || (offender["tag"] == "p" && offender["text"].get<std::string>().starts_with("Supercali"));
+            if (offender["tag"] == "p" && offender["text"].get<std::string>().starts_with("Supercali")) {
+                named_widths.insert(details.at("viewportWidth").get<int>());
+            }
         }
     }
-    EXPECT_TRUE(named) << output;
+    EXPECT_EQ(named_widths, (std::set<int>{320, 390, 768})) << output;
 }
 
 // A chapter without <body> is invalid, and validate must still return the report, not crash in reflow.
