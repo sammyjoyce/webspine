@@ -32,7 +32,7 @@
 
       packages = forAllSystems (pkgs: {
         default = self.packages.${pkgs.stdenv.hostPlatform.system}.webspine;
-        webspine = pkgs.callPackage ./nix/package.nix { };
+        webspine = pkgs.callPackage ./nix/package.nix (import ./nix/updates.nix pkgs);
       });
 
       apps = forAllSystems (pkgs: {
@@ -44,7 +44,7 @@
       });
 
       checks = forAllSystems (pkgs: {
-        default = pkgs.callPackage ./nix/package.nix {
+        default = self.packages.${pkgs.stdenv.hostPlatform.system}.webspine.override {
           hegelSource = hegel-cpp.sourceInfo.outPath;
           # Darwin's strict Nix sandbox blocks loopback sockets and the macOS
           # services Chromium needs. CI runs e2e outside the build sandbox.
