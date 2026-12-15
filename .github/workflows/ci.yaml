@@ -22,21 +22,30 @@ jobs:
       matrix:
         include:
           - system: x86_64-linux
-            runner: ubuntu-latest
+            runner: ubuntu-26.04
           - system: aarch64-linux
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-26.04-arm
           - system: aarch64-darwin
-            runner: macos-15
+            runner: macos-26
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    env:
+      NIX_CONFIG: |
+        cores = 4
+        max-jobs = 2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Ubuntu 24.04 blocks unprivileged user namespaces, which the Chromium sandbox in the e2e test needs.
+      # Chromium needs unprivileged user namespaces for its sandbox on Ubuntu.
       - if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
       - run: nix flake check -L
       # macOS's strict Nix build sandbox cannot run Chromium or bind a fixture server.
       - if: runner.os == 'macOS'
-        run: nix develop -c bash -c 'cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build --output-on-failure'
+        run: |
+          nix develop -c bash -ec '
+            cmake -S . -B build -G Ninja
+            cmake --build build -j4
+            ctest --test-dir build --output-on-failure
+          '
       - run: nix build -L .#default && ./result/bin/webspine doctor --json
