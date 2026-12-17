@@ -4,7 +4,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     hegel-cpp = {
-      url = "github:hegeldev/hegel-cpp/v0.13.0?dir=nix";
+      url = "github:hegeldev/hegel-cpp/v0.13.1?dir=nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -32,7 +32,7 @@
 
       packages = forAllSystems (pkgs: {
         default = self.packages.${pkgs.stdenv.hostPlatform.system}.webspine;
-        webspine = pkgs.callPackage ./nix/package.nix { };
+        webspine = pkgs.callPackage ./nix/package.nix (import ./nix/updates.nix pkgs);
       });
 
       apps = forAllSystems (pkgs: {
@@ -44,7 +44,7 @@
       });
 
       checks = forAllSystems (pkgs: {
-        default = pkgs.callPackage ./nix/package.nix {
+        default = self.packages.${pkgs.stdenv.hostPlatform.system}.webspine.override {
           hegelSource = hegel-cpp.sourceInfo.outPath;
           # Darwin's strict Nix sandbox blocks loopback sockets and the macOS
           # services Chromium needs. CI runs e2e outside the build sandbox.
@@ -65,7 +65,7 @@
                   (nixpkgs.lib.fileset.fileFilter (file: file.hasExt "cpp" || file.hasExt "hpp") ./.)
                 ];
               };
-              nativeBuildInputs = [ pkgs.clang-tools ];
+              nativeBuildInputs = [ pkgs.llvmPackages_latest.clang-tools ];
             }
             ''
               cd $src
@@ -82,7 +82,7 @@
         {
           default = pkgs.mkShell {
             inputsFrom = [ tested ];
-            packages = tested.passthru.runtimeTools ++ [ pkgs.clang-tools ];
+            packages = tested.passthru.runtimeTools ++ [ pkgs.llvmPackages_latest.clang-tools ];
             env = tested.passthru.runtimeEnv // {
               inherit (tested) HEGEL_CPP_SOURCE HEGEL_LIBHEGEL_LIBRARY;
             };

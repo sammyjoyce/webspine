@@ -1,110 +1,64 @@
 # webspine
 
-`webspine` turns a public documentation site into a reflowable EPUB 3 book. It renders pages in Chromium, caches the extracted content, builds the EPUB without network access, and validates the packaged result with EPUBCheck and multi-width browser checks.
+`webspine` turns a public documentation site into a reflowable EPUB 3 book. It renders pages in Chromium, caches the extracted content and images, then builds and checks the book. You can rebuild the book after the site goes offline.
 
-It is a single C++23 binary. It drives headless Chromium over the DevTools protocol on `--remote-debugging-pipe`, parses HTML with libxml2, processes images with libvips, fetches with libcurl, and writes the archive with libzip.
+## Make a book
 
-## Run it
-
-Nix supplies the matching Chromium and EPUBCheck versions. Outside Nix, `chromium` and `epubcheck` must be on `PATH`, or set `WEBSPINE_CHROMIUM` to a Chromium binary. On macOS, use a `chrome-headless-shell` executable; current full Chrome app bundles do not complete DevTools pipe navigation in headless mode.
+With Nix flakes enabled, replace the example URL with the entry page of your documentation:
 
 ```sh
-nix run github:sammyjoyce/webspine -- https://docs.example.com -o example-docs.epub
+nix run github:sammyjoyce/webspine -- https://docs.example.com/ -o dist/example-docs.epub
 ```
 
-The command exits with code 0 only when scraping, building, coverage, EPUBCheck, accessibility checks, and reflow checks pass. Add `--json` for a stable machine-readable result. Progress and validator files stay in `.webspine/<host>-<path>/`.
+To run from a checkout instead, use `nix run . --` in place of `nix run github:sammyjoyce/webspine --`. To install the command, run `nix profile add github:sammyjoyce/webspine`.
 
-## Install
+The flake supplies Chromium, EPUBCheck, and fonts on `x86_64-linux`, `aarch64-linux`, and `aarch64-darwin` (Apple silicon). Intel Macs are not supported. Outside Nix, put `epubcheck` on `PATH`. For the browser, put `chromium` on `PATH` or set `WEBSPINE_CHROMIUM` to the executable. On macOS, use Playwright's `chrome-headless-shell` rather than the full Chrome app.
 
-The flake builds on `x86_64-linux`, `aarch64-linux`, and `aarch64-darwin` (Apple silicon). The wrapped binary finds its own Chromium, EPUBCheck, and fonts, so it needs no other setup. On macOS the browser is Playwright's Chromium headless shell, because nixpkgs builds Chromium only for Linux. Intel Macs are not supported.
+## Rebuild offline
 
-Install it into your profile:
+A URL as the first argument is shorthand for `run`. Give the workspace a name to reuse it later. Otherwise webspine writes to `.webspine/<host>-<path>/`.
 
 ```sh
-nix profile install github:sammyjoyce/webspine
-```
-
-Use it from another flake. Pick one of the two options below.
-
-```nix
-{
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    webspine = {
-      url = "github:sammyjoyce/webspine";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-  };
-
-  outputs = { nixpkgs, webspine, ... }:
-    let
-      system = "x86_64-linux";
-      # Option 1: the overlay adds pkgs.webspine, built against your nixpkgs.
-      pkgs = import nixpkgs { inherit system; overlays = [ webspine.overlays.default ]; };
-    in {
-      devShells.${system}.default = pkgs.mkShell {
-        packages = [
-          pkgs.webspine
-          # Option 2: the package output, without an overlay.
-          # webspine.packages.${system}.default
-        ];
-      };
-    };
-}
-```
-
-For NixOS or Home Manager, add the overlay to `nixpkgs.overlays` and put `pkgs.webspine` in `environment.systemPackages` or `home.packages`.
-
-`inputs.nixpkgs.follows` is optional. It reuses your nixpkgs, so you do not download a second copy of Chromium. Packages from the overlay and from `packages.<system>` skip the test suite, because the tests need the hegel-cpp engine. `nix flake check` in this repository runs the tests.
-
-## Rerun one stage
-
-```sh
-webspine scrape https://docs.example.com --workspace .webspine/example
-webspine build --workspace .webspine/example -o example-docs.epub
-webspine validate example-docs.epub --workspace .webspine/example --json
-webspine inspect report --workspace .webspine/example --json
 webspine doctor --json
+webspine run https://docs.example.com/ --workspace .webspine/example -o dist/example-docs.epub --json
+webspine inspect report --workspace .webspine/example --json
 ```
 
-The scrape workspace stores one JSON record per rendered page and downloads images once. `build` reads only that workspace. You can change the EPUB cleaner or stylesheet and rebuild without scraping the site again.
-
-## Sites outside the generic layout
-
-The generic extractor searches common documentation roots such as `main article`, `article`, and `[role=main]`. It reads navigation from `#sidebar-content`, documentation nav elements, or sidebars. Override either selector when a site uses a different layout.
+`run` writes `report.json` and exits with code 0 when all stages pass. The separate commands below write their own results, not `report.json`. Run `scrape` to capture a site without building a book. Skip it if you already have a workspace.
 
 ```sh
-webspine https://docs.example.com \
-  --content-selector '#documentation' \
-  --nav-selector '.docs-sidebar'
+webspine scrape https://docs.example.com/ --workspace .webspine/example
+webspine build --workspace .webspine/example -o dist/rebuilt.epub
+webspine validate dist/rebuilt.epub --workspace .webspine/example --json
 ```
 
-The initial release targets public, single-version documentation sites. It does not automate login flows, merge languages, or crawl beyond the entry path.
+`build` reads only the cache. `validate` runs EPUBCheck and checks the packaged XHTML for broken links, missing image descriptions, and skipped heading levels. It tests for horizontal overflow at 320, 390, and 768 pixels with text at 100%, 150%, and 200%, respectively.
 
-## What the builder preserves
+Pass the source workspace to check page coverage and compare the book with `llms-full.txt` when available. Look in the workspace's `checks/` directory for the results.
 
-- Sitemap pages plus sidebar reading order.
-- Expanded details and tab panels as static content.
-- Headings, code, callouts, tables, figures, links, and source URLs.
-- Local cross-page links with stable EPUB filenames.
-- Reader-controlled colors and reflow-safe code and tables.
-- EPUB accessibility metadata, document language, image alternatives, table headers, and heading order.
+## Choose what to capture
 
-The validator checks the actual EPUB ZIP. It verifies package structure, XHTML parsing, internal links, discovered-page coverage, EPUBCheck output, and horizontal overflow at phone, large-phone, and tablet widths with enlarged text.
+`webspine` discovers pages from the sitemap and navigation within the entry path. It keeps sidebar order, expands details and tabs, and rewrites cross-page links to local chapters. It targets public, single-version sites, not login flows or multilingual collections.
 
-## Develop
+Pass CSS selectors to try specific containers before the default article and navigation selectors:
 
 ```sh
-nix develop
-cmake -S . -B build -G Ninja
-cmake --build build
-ctest --test-dir build --output-on-failure
-build/webspine doctor
+webspine scrape https://docs.example.com/ --workspace .webspine/custom \
+  --content-selector 'main article' --nav-selector 'aside nav'
+webspine inspect pages --workspace .webspine/custom --json
 ```
 
-`nix flake check` runs the same suites in the build sandbox. The tests are unit tests, an end-to-end run against a local fixture site, and [Hegel](https://github.com/hegeldev/hegel-cpp) property tests for URL scoping, canonicalization, and file naming. The flake pins hegel-cpp and its prebuilt engine, so the build needs no network.
+Use `--force` with `scrape` to recapture cached pages. `--max-pages` sets a limit on discovered URLs. The default is 500.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) to send a change and [SECURITY.md](SECURITY.md) to report a vulnerability.
+## Use webspine in another flake
+
+Add `inputs.webspine.url = "github:sammyjoyce/webspine";` to your flake. Use `webspine.packages.${system}.default` for the packaged CLI. Set `inputs.webspine.inputs.nixpkgs.follows = "nixpkgs";` to share your nixpkgs input.
+
+To use your own package set without the flake's dependency overrides, add `webspine.overlays.default` to `nixpkgs.overlays` and use `pkgs.webspine` in `environment.systemPackages` or `home.packages`.
+
+## Development
+
+`webspine` is a single C++23 binary. It controls Chromium over the DevTools pipe and uses libxml2, libvips, libcurl, and libzip. See [CONTRIBUTING.md](CONTRIBUTING.md) for build and test commands and [SECURITY.md](SECURITY.md) for private reporting instructions.
 
 ## License
 

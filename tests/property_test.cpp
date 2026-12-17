@@ -42,7 +42,7 @@ std::string percent_encode(const std::string& value) {
 
 auto text() { return gs::text({.max_size = 200}); }
 auto path_segment() { return gs::text({.min_size = 1, .max_size = 40}).map(percent_encode); }
-// from_regex, not text({.alphabet}): hegel-cpp v0.13.0 passes an empty
+// from_regex, not text({.alphabet}): hegel-cpp passes an empty
 // category list as a null pointer, which libhegel reads as "any character".
 auto host() {
     return gs::from_regex("[a-z0-9]{1,20}").map([](std::string label) { return label + ".example"; });

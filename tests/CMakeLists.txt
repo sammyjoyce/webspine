@@ -8,7 +8,7 @@ endif()
 if(DEFINED ENV{HEGEL_LIBHEGEL_LIBRARY})
   set(HEGEL_LIBHEGEL_LIBRARY $ENV{HEGEL_LIBHEGEL_LIBRARY} CACHE FILEPATH "")
 endif()
-FetchContent_Declare(hegel GIT_REPOSITORY https://github.com/hegeldev/hegel-cpp.git GIT_TAG v0.13.0)
+FetchContent_Declare(hegel GIT_REPOSITORY https://github.com/hegeldev/hegel-cpp.git GIT_TAG v0.13.1)
 FetchContent_MakeAvailable(hegel)
 
 add_executable(core_test core_test.cpp)

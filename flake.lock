@@ -23,28 +23,28 @@
       },
       "locked": {
         "dir": "nix",
-        "lastModified": 1789555828,
-        "narHash": "sha256-grej+8feNyDaaXfn+bEuOH6HH4djViYGeQu36PMG9lM=",
+        "lastModified": 1790592101,
+        "narHash": "sha256-JViL5MFLDwcBGDY4fftg/9s5y8AypFFLZ+3ZrNeqsvg=",
         "owner": "hegeldev",
         "repo": "hegel-cpp",
-        "rev": "7e056d38acc6eec614869ffc64edb34c3eeea49b",
+        "rev": "c52527d9be265ff3115aca3fa5a840ff2896cc66",
         "type": "github"
       },
       "original": {
         "dir": "nix",
         "owner": "hegeldev",
-        "ref": "v0.13.0",
+        "ref": "v0.13.1",
         "repo": "hegel-cpp",
         "type": "github"
       }
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1790463110,
-        "narHash": "sha256-hKlVl12B1dF0Q5vd9dY3lIJM5mFGWYSlXwSLAqHZ1+s=",
+        "lastModified": 1797189117,
+        "narHash": "sha256-vrZ57D6py3H5lm1PIVOoIsn2MKetRMkXCz/YKuyb19A=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "e158d9ed9b51c98974c5e66e1ba1c9e0255fecaa",
+        "rev": "39b5f66b5e5b20ccd09f8bb68dfb44126068fe94",
         "type": "github"
       },
       "original": {
