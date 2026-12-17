@@ -38,7 +38,7 @@ jobs:
       # Chromium needs unprivileged user namespaces for its sandbox on Ubuntu.
       - if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - run: nix flake check -L
       # macOS's strict Nix build sandbox cannot run Chromium or bind a fixture server.
       - if: runner.os == 'macOS'
